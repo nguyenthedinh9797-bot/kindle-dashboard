@@ -43,15 +43,18 @@ def normalize_claude(raw, now):
     def pct(x):
         v = (x or {}).get("utilization", (x or {}).get("percent"))
         return None if v is None else float(v)
+    def at(s):                                   # giờ đặt lại theo giờ VN (giờ của "now")
+        t = parse_t(s)
+        return t.astimezone(now.tzinfo) if t and now.tzinfo else t
     out = {}
     for key, name in (("five_hour", "h5"), ("seven_day", "week")):
         x = raw.get(key) or {}
-        out[name] = {"pct": pct(x), "reset": parse_t(x.get("resets_at"))}
+        out[name] = {"pct": pct(x), "reset": at(x.get("resets_at"))}
     out["fable"] = {"pct": None, "reset": None}
     for it in raw.get("limits", []) or []:
         dn = (((it.get("scope") or {}).get("model") or {}).get("display_name") or "")
         if it.get("kind") == "weekly_scoped" and dn.lower() == "fable":
-            out["fable"] = {"pct": pct(it), "reset": parse_t(it.get("resets_at"))}
+            out["fable"] = {"pct": pct(it), "reset": at(it.get("resets_at"))}
     wk = out["week"]
     if wk["reset"]:
         wk["start"] = wk["reset"] - timedelta(days=7)
