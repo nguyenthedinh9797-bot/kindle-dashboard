@@ -1,5 +1,6 @@
-# Sửa dòng dưới: link GitHub Pages + đoạn bí mật (không có dấu / ở cuối)
-BASE_URL="https://TEN-GITHUB.github.io/TEN-REPO/DOAN-BI-MAT"
+# Link ảnh (có đoạn bí mật) nằm trong url.conf cạnh file này – file đó KHÔNG đưa lên GitHub.
+# Nội dung url.conf:  BASE_URL="https://<tên>.github.io/kindle-dashboard/<PAGES_SECRET>"
+. "$(dirname "$0")/url.conf"
 
 DAY_START=8          # 8h–24h: 15 phút/lần
 DAY_EVERY=900

@@ -47,7 +47,7 @@ Lịch chạy (giờ VN): 8h–24h 15 phút/lần, 0h và 4h. GitHub có thể t
 
 ## Bước 4 – Kindle
 1. Jailbreak theo đúng firmware (Cài đặt → Tùy chọn thiết bị → Thông tin thiết bị), xem hướng dẫn hiện hành tại https://kindlemodding.org, rồi cài **KUAL**.
-2. Sửa `kindle/extensions/dashboard/bin/config.sh`: điền `BASE_URL`.
+2. Tạo `kindle/extensions/dashboard/bin/url.conf` (không lên GitHub) với 1 dòng: `BASE_URL="https://<tên>.github.io/kindle-dashboard/<PAGES_SECRET>"`.
 3. Cắm Kindle vào máy, chép thư mục `kindle/extensions/dashboard` vào `extensions/` trên Kindle.
 4. Mở **KUAL** trong Thư viện → **Dashboard → Bật dashboard**.
    - Chạm màn hình trong 30 giây sau mỗi lần làm mới = đổi **Tháng ↔ Năm**.
