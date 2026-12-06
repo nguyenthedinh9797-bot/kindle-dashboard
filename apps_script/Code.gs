@@ -113,3 +113,11 @@ function seesonRevenue_() {
 function testGet() {
   Logger.log(JSON.stringify({ shows: showDays_(), seeson: seesonRevenue_() }, null, 1));
 }
+
+// Chạy 1 lần: tự tạo SECRET ngẫu nhiên (nếu chưa có) và kiểm tra dữ liệu.
+function setup() {
+  var p = props_();
+  if (!p.getProperty('SECRET')) p.setProperty('SECRET', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''));
+  Logger.log('SECRET=' + p.getProperty('SECRET'));
+  testGet();
+}
