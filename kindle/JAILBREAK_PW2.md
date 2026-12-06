@@ -34,3 +34,13 @@ Nguồn: https://kindlemodding.gitbook.io/kindlemodding/jailbreak-software/watch
 ## D. Dashboard (Claude làm tiếp)
 Cắm Kindle vào máy tính và báo Claude: chép `kindle/extensions/dashboard` (kèm `url.conf`) vào `extensions/`,
 rồi KUAL → **Dashboard → Bật dashboard**. Chép lại sách từ bản sao lưu nếu muốn.
+
+### Dashboard mặc định
+KUAL → Dashboard → **Mặc định: BẬT** (cài `/etc/upstart/dashboard.conf`, tạo cờ `/mnt/us/dashboard/autostart`):
+- Mở máy / khởi động lại → ~40 giây sau dashboard tự chạy.
+- Đang xem dashboard, bấm nút nguồn → về Kindle đọc sách.
+- Kindle đi ngủ lại (bấm nút nguồn hoặc tự ngủ) → tự quay về dashboard.
+- **Mặc định: TẮT** để thôi (job upstart vẫn nằm đó nhưng không làm gì khi thiếu cờ).
+
+Thử nhanh qua SSH: `echo 60 > /mnt/us/dashboard/test_sleep` → dashboard ngủ 60 giây/lần và giữ Wi-Fi thêm 20 giây
+sau mỗi lần tải ảnh để SSH vào được. Xoá file đó để về lịch thật.

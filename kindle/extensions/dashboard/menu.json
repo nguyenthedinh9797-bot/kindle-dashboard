@@ -16,6 +16,16 @@
       "action": "bin/showlog.sh"
     },
     {
+      "name": "Mặc định: BẬT (tự chạy khi mở máy, khi Kindle ngủ)",
+      "priority": 4,
+      "action": "bin/autostart_on.sh"
+    },
+    {
+      "name": "Mặc định: TẮT",
+      "priority": 5,
+      "action": "bin/autostart_off.sh"
+    },
+    {
       "name": "Chẩn đoán SSH",
       "priority": 9,
       "action": "bin/diag.sh"

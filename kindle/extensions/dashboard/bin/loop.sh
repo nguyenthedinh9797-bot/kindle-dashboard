@@ -2,7 +2,7 @@
 # Vòng lặp dashboard: thức → bật Wi-Fi → tải ảnh → hiển thị → tắt Wi-Fi → chờ chạm → ngủ sâu bằng RTC.
 # Bấm nút nguồn khi đang ngủ = thoát về Kindle bình thường.
 # Viết cho Kindle Paperwhite 2 (FW 5.12.2.2, màn 758x1024) – ảnh trên Pages đã đúng cỡ này.
-# CHƯA thử trên máy thật: lần đầu chạy xem log (KUAL → Dashboard → Xem log).
+# Đã chạy thử trên PW2: ngủ/dậy bằng rtc1, đổi Tháng/Năm bằng chạm, tự chạy khi mở máy. Log: KUAL → Dashboard → Xem log.
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/config.sh"
@@ -25,6 +25,11 @@ leave() {
   eips -c
   ui_start
   rm -f /var/run/dashboard.pid
+  # nút nguồn vừa bấm cũng khiến Kindle vào màn hình chờ → đánh thức lại để thấy Thư viện
+  sleep 4
+  [ "$(lipc-get-prop com.lab126.powerd state 2>/dev/null)" = screenSaver ] && powerd_test -p >/dev/null 2>&1
+  # chế độ mặc định: khi Kindle đi ngủ lại thì tự quay về dashboard
+  [ -f /mnt/us/dashboard/autostart ] && sh "$DIR/watch_sleep.sh" --spawn
   exit 0
 }
 trap leave INT TERM
@@ -62,6 +67,8 @@ fetch() {
   done
   # đồng bộ giờ cho đúng lịch ngủ
   ntpdate -s pool.ntp.org 2>/dev/null
+  # chế độ thử: giữ Wi-Fi thêm 20 giây để SSH vào xem
+  [ -f "$CACHE/test_sleep" ] && sleep 20
   wifi_off
 }
 
@@ -79,7 +86,8 @@ listen() {
   end=$(( $(date +%s) + $1 ))
   while [ "$(date +%s)" -lt "$end" ]; do
     left=$(( end - $(date +%s) ))
-    hit=$(timeout "$left" cat "$TOUCH" 2>/dev/null | od -An -t u2 | \
+    # busybox trên Kindle: timeout -t GIÂY
+    hit=$(timeout -t "$left" cat "$TOUCH" 2>/dev/null | od -An -t u2 | \
           while read a b c d typ code vlo vhi; do
             # BTN_TOUCH (1,330) nhả tay, hoặc ABS_MT_TRACKING_ID = -1 (3,57,65535)
             if { [ "$typ" = 1 ] && [ "$code" = 330 ] && [ "$vlo" = 0 ]; } || \
@@ -92,6 +100,8 @@ listen() {
 }
 
 next_sleep() {
+  # chế độ thử: file test_sleep chứa số giây ngủ
+  [ -f "$CACHE/test_sleep" ] && { cat "$CACHE/test_sleep"; return; }
   h=$(date +%H | sed 's/^0//')
   if [ "${h:-0}" -ge "$DAY_START" ]; then echo "$DAY_EVERY"; else
     # ngủ tới mốc 4 tiếng kế tiếp nhưng không quá 8h sáng
@@ -101,15 +111,33 @@ next_sleep() {
   fi
 }
 
-# Ngủ sâu; trả 1 nếu bị đánh thức sớm (nút nguồn).
+power_dev() {
+  for e in /sys/class/input/event*; do
+    case "$(cat "$e/device/name" 2>/dev/null)" in *onkey*|*[Pp]ower*) echo "/dev/input/$(basename "$e")"; return;; esac
+  done
+  echo /dev/input/event0
+}
+POWER=$(power_dev)
+
+# Ngủ sâu tới giờ hẹn; trả 1 nếu người dùng bấm nút nguồn.
+# Kernel hay bị đánh thức sớm / báo bận (EBUSY) → ngủ tiếp phần còn lại.
 deep_sleep() {
-  secs=$1
-  wake=$(( $(cat $RTC/since_epoch) + secs ))
-  echo 0 > $RTC/wakealarm
-  echo "$wake" > $RTC/wakealarm
-  echo mem > /sys/power/state
-  now=$(cat $RTC/since_epoch)
-  [ "$now" -lt $(( wake - 20 )) ] && return 1
+  wake=$(( $(cat $RTC/since_epoch) + $1 ))
+  rm -f /tmp/dash_pwr
+  cat "$POWER" > /tmp/dash_pwr 2>/dev/null & cp=$!
+  n=0
+  while [ "$(cat $RTC/since_epoch)" -lt $(( wake - 20 )) ]; do
+    echo 0 > $RTC/wakealarm
+    echo "$wake" > $RTC/wakealarm
+    if ! echo mem > /sys/power/state 2>/dev/null; then n=$((n+1)); sleep 3; fi
+    sleep 1
+    # chỉ tính phím nguồn thật (EV_KEY=1, KEY_POWER=116); lúc thức dậy kernel tự gửi 1 sự kiện rỗng
+    if od -An -t u2 /tmp/dash_pwr 2>/dev/null | awk '$5==1 && $6==116 {f=1} END {exit !f}'; then
+      kill $cp 2>/dev/null; return 1
+    fi
+  done
+  kill $cp 2>/dev/null
+  [ $n -gt 0 ] && log "ngủ bị báo bận $n lần"
   return 0
 }
 
@@ -122,5 +150,6 @@ while true; do
   fetch
   show
   listen "$LISTEN_SECS"
-  deep_sleep "$(next_sleep)" || leave
+  s=$(next_sleep); log "ngủ $s giây"
+  deep_sleep "$s" || leave
 done
