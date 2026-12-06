@@ -196,12 +196,13 @@ def paste_logo(img, x, y, h):
 def top_band(img, d, c, data, now):
     y0 = 36
     # trái: tuần này
-    wk = c["week"]; p = wk["pct"] or 0
-    big = f"{p:.0f}%"
+    wk = c["week"]; p = wk["pct"]
+    big = "–" if p is None else f"{p:.0f}%"
     text(d, (M - 8, y0 + 222), big, 210, True, BLACK, "ls")
     bx = M + tw(d, big, F(210, True)) + 18
     room = (W - M - 450 - 20) - bx          # chừa chỗ cho khối thời tiết
-    l1, l2 = f"đặt lại {reset_str(wk['reset'])}", left_str(wk.get("left"))
+    l1 = f"đặt lại {reset_str(wk['reset'])}" if wk["reset"] else ""
+    l2 = left_str(wk.get("left"))
     fs = 30
     while fs > 20 and max(tw(d, l1, F(fs, True)), tw(d, l2, F(fs))) > room: fs -= 1
     text(d, (bx, y0 + 120), l1, fs, True, BLACK)
@@ -294,7 +295,7 @@ def claude_row(d, c, y):
         text(d, (x0, y), lab, 27, True, DARK)
         text(d, (x0 + cw, y - 6), "–" if x["pct"] is None else f"{x['pct']:.0f}%", 40, True, BLACK, "ra")
         bar(d, x0, y + 48, cw, 26, x["pct"] or 0)
-        text(d, (x0, y + 86), "đặt lại " + reset_str(x["reset"], day), 24, False, MID)
+        if x["reset"]: text(d, (x0, y + 86), "đặt lại " + reset_str(x["reset"], day), 24, False, MID)
     return y + 116
 
 def target_bars(d, data, now, y, y_end, view="month"):
