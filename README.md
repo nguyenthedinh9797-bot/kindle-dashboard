@@ -21,16 +21,23 @@ Máy tính 24/7 ──(usage Claude)──▶ Apps Script ◀──(lịch + She
 6. Khi sửa code: **Deploy → Manage deployments → ✏️ → Version: New version → Deploy** (giữ nguyên link).
 
 ## Bước 2 – Máy tính 24/7 lấy mức dùng Claude
-1. Cài Claude Code CLI, chạy `claude` trong terminal và đăng nhập (`/login`) để có file `~/.claude/.credentials.json` còn hạn.
+1. Cài Claude Code CLI rồi đăng nhập **vào thư mục riêng** (app Claude desktop không để token ở `~/.claude`). Trong PowerShell:
+   ```powershell
+   $env:CLAUDE_CONFIG_DIR="$HOME\.claude-kindle"; claude
+   ```
+   Đăng nhập xong gõ `/exit`. Script tự đọc `~/.claude-kindle/.credentials.json` và tự làm mới token. Đừng dùng thư mục này cho việc khác, nếu không token có thể bị đá nhau.
 2. Tạo `claude_usage/config.json` (file này bị .gitignore, không lên GitHub):
    ```json
    {"apps_script_url": "https://script.google.com/macros/s/XXX/exec", "secret": "SECRET-ở-bước-1"}
    ```
 3. Chạy thử: `python claude_usage/push_usage.py` → thấy `gửi xong: ok=True`.
-4. Cho chạy 5 phút/lần (PowerShell):
+4. Cho chạy 5 phút/lần (PowerShell, đã cài trên máy này với tên `KindleClaudeUsage`):
    ```powershell
-   schtasks /create /sc minute /mo 5 /tn KindleClaudeUsage /tr "pythonw \"F:\VĂN PHÒNG AI\KINDLE BÁO CÁO\claude_usage\push_usage.py\""
+   $a = New-ScheduledTaskAction -Execute (Get-Command pythonw).Source -Argument '"F:\VĂN PHÒNG AI\KINDLE BÁO CÁO\claude_usage\push_usage.py"'
+   $t = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+   Register-ScheduledTask -TaskName KindleClaudeUsage -Action $a -Trigger $t -Force
    ```
+   Xem kết quả trong `claude_usage/push_usage.log`.
 > Endpoint usage chưa được công bố chính thức, có thể đổi. Token hết hạn thì script tự làm mới và ghi lại vào file credentials.
 
 ## Bước 3 – GitHub
