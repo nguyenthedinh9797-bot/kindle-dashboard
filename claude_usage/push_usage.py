@@ -3,12 +3,18 @@
 Endpoint usage này CHƯA được Anthropic công bố chính thức, có thể đổi bất cứ lúc nào.
 Cấu hình: tạo file config.json cạnh script này (KHÔNG đưa lên GitHub):
   {"apps_script_url": "https://script.google.com/macros/s/.../exec", "secret": "..."}
+Đăng nhập riêng cho script (không đụng app Claude desktop), PowerShell:
+  $env:CLAUDE_CONFIG_DIR="$HOME/.claude-kindle"; claude      → gõ /login, xong thì /exit
 Chạy thử:  python push_usage.py
 """
 import json, os, sys, time, urllib.request, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CREDS = os.path.join(os.path.expanduser("~"), ".claude", ".credentials.json")
+# Ưu tiên thư mục đăng nhập riêng ~/.claude-kindle, không có thì dùng ~/.claude.
+_HOME = os.path.expanduser("~")
+CREDS = next((p for p in (os.path.join(_HOME, ".claude-kindle", ".credentials.json"),
+                          os.path.join(_HOME, ".claude", ".credentials.json"))
+              if os.path.exists(p)), os.path.join(_HOME, ".claude-kindle", ".credentials.json"))
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 TOKEN_URL = "https://console.anthropic.com/v1/oauth/token"
 CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"   # client id công khai của Claude Code
@@ -16,7 +22,8 @@ LOG = os.path.join(HERE, "push_usage.log")
 
 def log(msg):
     line = time.strftime("%Y-%m-%d %H:%M:%S ") + msg
-    print(line)
+    try: print(line)
+    except (UnicodeEncodeError, OSError): pass
     try:
         with open(LOG, "a", encoding="utf-8") as f: f.write(line + "\n")
     except OSError:
@@ -32,7 +39,10 @@ def http(url, data=None, headers=None, method=None):
 
 def load_creds():
     with open(CREDS, encoding="utf-8") as f:
-        return json.load(f)
+        c = json.load(f)
+    if not (c.get("claudeAiOauth") or {}).get("refreshToken"):
+        raise SystemExit(f"chưa đăng nhập: {CREDS} không có token – xem hướng dẫn đầu file")
+    return c
 
 def refresh(creds):
     """Làm mới token khi sắp hết hạn, ghi lại vào file để Claude Code dùng tiếp."""
@@ -71,6 +81,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception as e:
-        log(f"LỖI: {e!r}")
+    except BaseException as e:
+        log(f"LỖI: {e}")
         sys.exit(1)
