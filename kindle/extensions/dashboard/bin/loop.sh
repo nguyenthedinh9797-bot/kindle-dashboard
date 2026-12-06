@@ -1,14 +1,17 @@
 #!/bin/sh
 # Vòng lặp dashboard: thức → bật Wi-Fi → tải ảnh → hiển thị → tắt Wi-Fi → chờ chạm → ngủ sâu bằng RTC.
 # Bấm nút nguồn khi đang ngủ = thoát về Kindle bình thường.
-# CHƯA thử trên máy thật: cần kiểm lại theo model/firmware Kindle của bạn.
+# Viết cho Kindle Paperwhite 2 (FW 5.12.2.2, màn 758x1024) – ảnh trên Pages đã đúng cỡ này.
+# CHƯA thử trên máy thật: lần đầu chạy xem log (KUAL → Dashboard → Xem log).
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/config.sh"
 CACHE=/mnt/us/dashboard
 mkdir -p "$CACHE"
 VIEW=month
-RTC=/sys/class/rtc/rtc0
+# Paperwhite 2 (và đa số Kindle đời i.MX6) đánh thức bằng rtc1; máy cũ hơn chỉ có rtc0.
+RTC=/sys/class/rtc/rtc1
+[ -e "$RTC/wakealarm" ] || RTC=/sys/class/rtc/rtc0
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 
