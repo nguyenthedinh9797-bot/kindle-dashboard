@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "name": "Bật dashboard", "priority": 1, "action": "bin/start.sh" },
+    { "name": "Tắt dashboard (về Kindle)", "priority": 2, "action": "bin/stop.sh" },
+    { "name": "Xem log", "priority": 3, "action": "bin/showlog.sh" }
+  ]
+}

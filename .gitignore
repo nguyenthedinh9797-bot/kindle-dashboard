@@ -1,0 +1,6 @@
+claude_usage/config.json
+claude_usage/*.log
+__pycache__/
+out/
+demo/
+*.tmp

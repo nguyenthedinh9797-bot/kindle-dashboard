@@ -1,0 +1,50 @@
+{
+  "now": "2026-12-06T18:30:00+07:00",
+  "claude": {
+    "five_hour": {
+      "utilization": 34.0,
+      "resets_at": "2026-12-06T21:40:00+07:00"
+    },
+    "seven_day": {
+      "utilization": 58.0,
+      "resets_at": "2026-12-10T07:00:00+07:00"
+    },
+    "limits": [
+      {
+        "kind": "weekly_scoped",
+        "scope": {
+          "model": {
+            "display_name": "Fable"
+          }
+        },
+        "percent": 41,
+        "resets_at": "2026-12-10T07:00:00+07:00"
+      }
+    ]
+  },
+  "shows": [
+    "2026-12-04",
+    "2026-12-06",
+    "2026-12-08",
+    "2026-12-12",
+    "2026-12-13",
+    "2026-12-15"
+  ],
+  "weather": {
+    "city": "Sài Gòn",
+    "code": 2,
+    "temp": 31,
+    "tmin": 25,
+    "tmax": 33,
+    "rain": 20
+  },
+  "brands": [
+    {
+      "name": "SEESON",
+      "month": 119550000.0,
+      "month_target": 800000000.0,
+      "year": 5330000000.0,
+      "year_target": 9000000000.0
+    }
+  ]
+}

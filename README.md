@@ -1,0 +1,60 @@
+# Dashboard Kindle – Seeson
+
+```
+Máy tính 24/7 ──(usage Claude)──▶ Apps Script ◀──(lịch + Sheet Seeson)
+                                       │ JSON (?token=)
+                              GitHub Actions: fetch.py + render.py
+                                       │ month.png / year.png
+                              GitHub Pages /<đoạn-bí-mật>/
+                                       │
+                                    Kindle (loop.sh)
+```
+
+## Bước 1 – Apps Script
+1. Vào https://script.google.com → **New project**, đặt tên `Kindle Dashboard`.
+2. Dán toàn bộ `apps_script/Code.gs`.
+3. **Project Settings → Script Properties → Add**:
+   - `SECRET` = một chuỗi ngẫu nhiên dài (giữ kín)
+   - `SHEET_ID` = ID sheet doanh số (đoạn giữa `/d/` và `/edit` trong link)
+4. Chạy hàm `testGet` một lần → cấp quyền Calendar + Sheets → xem Log có ngày show và doanh số Seeson.
+5. **Deploy → New deployment → Web app**: *Execute as: Me*, *Who has access: Anyone*. Chép link `/exec`.
+6. Khi sửa code: **Deploy → Manage deployments → ✏️ → Version: New version → Deploy** (giữ nguyên link).
+
+## Bước 2 – Máy tính 24/7 lấy mức dùng Claude
+1. Cài Claude Code CLI, chạy `claude` trong terminal và đăng nhập (`/login`) để có file `~/.claude/.credentials.json` còn hạn.
+2. Tạo `claude_usage/config.json` (file này bị .gitignore, không lên GitHub):
+   ```json
+   {"apps_script_url": "https://script.google.com/macros/s/XXX/exec", "secret": "SECRET-ở-bước-1"}
+   ```
+3. Chạy thử: `python claude_usage/push_usage.py` → thấy `gửi xong: ok=True`.
+4. Cho chạy 5 phút/lần (PowerShell):
+   ```powershell
+   schtasks /create /sc minute /mo 5 /tn KindleClaudeUsage /tr "pythonw \"F:\VĂN PHÒNG AI\KINDLE BÁO CÁO\claude_usage\push_usage.py\""
+   ```
+> Endpoint usage chưa được công bố chính thức, có thể đổi. Token hết hạn thì script tự làm mới và ghi lại vào file credentials.
+
+## Bước 3 – GitHub
+1. Tạo repo public, đẩy thư mục này lên (không có `config.json`, không có `demo/`).
+2. **Settings → Pages → Source: GitHub Actions**.
+3. **Settings → Secrets and variables → Actions**, thêm:
+   - `APPS_SCRIPT_URL` = link `/exec`
+   - `APPS_SCRIPT_TOKEN` = SECRET ở bước 1
+   - `PAGES_SECRET` = một chuỗi ngẫu nhiên khác (vd `k7Qz2...`), là đoạn bí mật trong đường dẫn ảnh
+4. **Actions → Vẽ dashboard Kindle → Run workflow** để chạy thử.
+5. Ảnh: `https://<tên-github>.github.io/<tên-repo>/<PAGES_SECRET>/month.png` (và `year.png`).
+
+Lịch chạy (giờ VN): 8h–24h 15 phút/lần, 0h và 4h. GitHub có thể trễ vài phút, và repo không có commit 60 ngày thì GitHub tắt lịch – vào Actions bật lại.
+
+## Bước 4 – Kindle
+1. Jailbreak theo đúng firmware (Cài đặt → Tùy chọn thiết bị → Thông tin thiết bị), xem hướng dẫn hiện hành tại https://kindlemodding.org, rồi cài **KUAL**.
+2. Sửa `kindle/extensions/dashboard/bin/config.sh`: điền `BASE_URL`.
+3. Cắm Kindle vào máy, chép thư mục `kindle/extensions/dashboard` vào `extensions/` trên Kindle.
+4. Mở **KUAL** trong Thư viện → **Dashboard → Bật dashboard**.
+   - Chạm màn hình trong 30 giây sau mỗi lần làm mới = đổi **Tháng ↔ Năm**.
+   - Bấm nút nguồn 1 lần = thoát về Kindle bình thường.
+   - Pin dưới 15% hiện cảnh báo ở góc trên.
+
+## Chạy thử ở máy
+```powershell
+python render.py --input sample.json --view month --out demo/thang.png
+```

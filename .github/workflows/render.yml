@@ -1,0 +1,61 @@
+name: Vẽ dashboard Kindle
+
+on:
+  schedule:
+    # Giờ Việt Nam = UTC + 7
+    - cron: "*/15 1-16 * * *"   # 8h00 – 23h45 VN: 15 phút/lần
+    - cron: "0 17,21 * * *"     # 0h và 4h VN: 4 tiếng/lần (8h đã nằm ở dòng trên)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: render
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cài Pillow + font tiếng Việt
+        run: |
+          pip install pillow==11.0.0
+          mkdir -p fonts
+          base=https://github.com/google/fonts/raw/main/ofl
+          curl -fsSL -o fonts/BeVietnamPro-Bold.ttf   $base/bevietnampro/BeVietnamPro-Bold.ttf
+          curl -fsSL -o fonts/BeVietnamPro-Medium.ttf $base/bevietnampro/BeVietnamPro-Medium.ttf
+          curl -fsSL -o fonts/verse-italic.ttf "$base/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf"
+
+      - name: Lấy dữ liệu
+        env:
+          APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
+          APPS_SCRIPT_TOKEN: ${{ secrets.APPS_SCRIPT_TOKEN }}
+        run: python fetch.py data.json
+
+      - name: Vẽ ảnh
+        env:
+          PAGES_SECRET: ${{ secrets.PAGES_SECRET }}
+        run: |
+          mkdir -p "out/$PAGES_SECRET"
+          python render.py --input data.json --view month --out "out/$PAGES_SECRET/month.png"
+          python render.py --input data.json --view year  --out "out/$PAGES_SECRET/year.png"
+          touch out/.nojekyll
+
+      # Đăng bằng artifact (không tạo nhánh gh-pages) để thư mục bí mật không lộ trong repo public.
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./out
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
