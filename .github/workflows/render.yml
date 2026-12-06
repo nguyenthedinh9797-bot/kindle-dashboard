@@ -48,8 +48,11 @@ jobs:
           PAGES_SECRET: ${{ secrets.PAGES_SECRET }}
         run: |
           mkdir -p "out/$PAGES_SECRET"
-          python render.py --input data.json --view month --out "out/$PAGES_SECRET/month.png"
-          python render.py --input data.json --view year  --out "out/$PAGES_SECRET/year.png"
+          # month/year.png = cỡ Kindle Paperwhite 2 (758x1024); *_hd.png = bản gốc 1236x1648 để xem trên máy tính
+          python render.py --input data.json --view month --size 758x1024 --out "out/$PAGES_SECRET/month.png"
+          python render.py --input data.json --view year  --size 758x1024 --out "out/$PAGES_SECRET/year.png"
+          python render.py --input data.json --view month --out "out/$PAGES_SECRET/month_hd.png"
+          python render.py --input data.json --view year  --out "out/$PAGES_SECRET/year_hd.png"
           touch out/.nojekyll
 
       # Đăng bằng artifact (không tạo nhánh gh-pages) để thư mục bí mật không lộ trong repo public.

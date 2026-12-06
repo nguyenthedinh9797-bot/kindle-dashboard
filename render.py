@@ -368,8 +368,16 @@ if __name__ == "__main__":
     ap.add_argument("--input", default="sample.json")
     ap.add_argument("--out", default="dashboard.png")
     ap.add_argument("--view", default="month", choices=[k for k, _ in TABS_VIEW])
+    ap.add_argument("--size", default="", help="cỡ màn Kindle, vd 758x1024 (Paperwhite 2)")
     a = ap.parse_args()
     with open(a.input, encoding="utf-8") as f:
         data = json.load(f)
-    render(data, a.view).save(a.out, optimize=True)
+    img = render(data, a.view)
+    if a.size:                                   # vẽ to rồi thu nhỏ cho nét, chừa lề trắng nếu lệch tỉ lệ
+        tw_, th_ = map(int, a.size.lower().split("x"))
+        k = min(tw_ / W, th_ / H)
+        small = img.resize((round(W * k), round(H * k)), Image.LANCZOS)
+        img = Image.new("L", (tw_, th_), WHITE)
+        img.paste(small, ((tw_ - small.width) // 2, (th_ - small.height) // 2))
+    img.save(a.out, optimize=True)
     print("saved", a.out)
