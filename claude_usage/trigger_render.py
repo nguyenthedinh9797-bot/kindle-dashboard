@@ -4,7 +4,7 @@ Chạy bằng Task Scheduler mỗi 15 phút (:00 :15 :30 :45). Tự bỏ qua ban
 khớp lịch Kindle tải ảnh (config.sh: DAY_START, DAY_EVERY_MIN, NIGHT_EVERY_H, FETCH_DELAY_MIN).
 Cần `gh` đã đăng nhập.
 """
-import os, shutil, subprocess, sys
+import os, shutil, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
 
 REPO = "nguyenthedinh9797-bot/kindle-dashboard"
@@ -21,10 +21,20 @@ def main():
     if now.hour < DAY_START and not (now.hour % NIGHT_EVERY_H == 0 and now.minute < 15) and "--force" not in sys.argv:
         return
     gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
-    r = subprocess.run([gh, "workflow", "run", "render.yml", "-R", REPO],
-                       capture_output=True, text=True, timeout=60,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    log("ok" if r.returncode == 0 else f"lỗi {r.returncode}: {(r.stderr or r.stdout).strip()[:300]}")
+    kw = dict(capture_output=True, text=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    env = dict(os.environ)
+    # chạy từ Task Scheduler, gh đôi khi không đọc kịp token trong Credential Manager → thử lại
+    for i in range(4):
+        r = subprocess.run([gh, "workflow", "run", "render.yml", "-R", REPO], env=env, **kw)
+        if r.returncode == 0:
+            log("ok" + (f" (lần {i + 1})" if i else ""))
+            break
+        tok = subprocess.run([gh, "auth", "token"], **kw).stdout.strip()
+        if tok:
+            env["GH_TOKEN"] = tok
+        time.sleep(10)
+    else:
+        log(f"lỗi {r.returncode}: {(r.stderr or r.stdout).strip()[:300]}")
     # giữ log gọn
     try:
         with open(LOG, encoding="utf-8") as f:

@@ -38,6 +38,13 @@ Máy tính 24/7 ──(usage Claude)──▶ Apps Script ◀──(lịch + She
    Register-ScheduledTask -TaskName KindleClaudeUsage -Action $a -Trigger $t -Force
    ```
    Xem kết quả trong `claude_usage/push_usage.log`.
+5. Lịch dự phòng vẽ ảnh (cron của GitHub hay trễ/bỏ lượt) – máy tính gọi workflow lúc :00 :15 :30 :45, ban đêm chỉ 0h và 4h:
+   ```powershell
+   $a = New-ScheduledTaskAction -Execute (Get-Command pythonw).Source -Argument '"F:\VĂN PHÒNG AI\KINDLE BÁO CÁO\claude_usage\trigger_render.py"'
+   $t = New-ScheduledTaskTrigger -Once -At (Get-Date -Minute 0 -Second 0).AddHours(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
+   Register-ScheduledTask -TaskName KindleRenderTrigger -Action $a -Trigger $t -Force
+   ```
+   Cần `gh` đã đăng nhập. Log: `claude_usage/trigger_render.log`.
 > Endpoint usage chưa được công bố chính thức, có thể đổi. Token hết hạn thì script tự làm mới và ghi lại vào file credentials.
 
 ## Bước 3 – GitHub

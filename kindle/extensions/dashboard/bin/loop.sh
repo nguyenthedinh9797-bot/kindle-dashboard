@@ -1,5 +1,6 @@
 #!/bin/sh
-# Vòng lặp dashboard: thức → bật Wi-Fi → tải ảnh → hiển thị → tắt Wi-Fi → chờ chạm → ngủ sâu bằng RTC.
+# Vòng lặp dashboard: mỗi phút thức dậy (RTC) cập nhật đồng hồ; tới mốc thì bật Wi-Fi → tải ảnh → hiển thị
+# → tắt Wi-Fi → chờ chạm đổi Tháng/Năm; còn lại ngủ sâu.
 # Bấm nút nguồn khi đang ngủ = thoát về Kindle bình thường.
 # Viết cho Kindle Paperwhite 2 (FW 5.12.2.2, màn 758x1024) – ảnh trên Pages đã đúng cỡ này.
 # Đã chạy thử trên PW2: ngủ/dậy bằng rtc1, đổi Tháng/Năm bằng chạm, tự chạy khi mở máy. Log: KUAL → Dashboard → Xem log.
@@ -20,6 +21,7 @@ ui_start() { start lab126_gui 2>/dev/null || /etc/init.d/framework start 2>/dev/
 
 leave() {
   log "thoát dashboard"
+  kill $PWR_PID 2>/dev/null
   lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
   lipc-set-prop com.lab126.cmd wirelessEnable 1 2>/dev/null
   eips -c
@@ -51,24 +53,54 @@ battery() {
   echo "${b:-100}"
 }
 
+# Đồng hồ: Kindle tự ghép giờ hiện tại từ ảnh từng chữ số (render.py --clock-dir), mỗi phút một lần.
+CLOCK="$CACHE/clock"
+LAST_T=
+draw_clock() {
+  [ -f "$CLOCK/clock.conf" ] || return
+  . "$CLOCK/clock.conf"
+  t=$(date +%H%M)
+  x=$CLOCK_X
+  for i in 1 2 c 3 4; do
+    if [ $i = c ]; then
+      g=colon; w=$CLOCK_CC
+    else
+      g=$(echo "$t" | cut -c$i); w=$CLOCK_CW
+      [ -n "$LAST_T" ] && [ "$g" = "$(echo "$LAST_T" | cut -c$i)" ] && { x=$((x+w)); continue; }
+    fi
+    [ -n "$LAST_T" ] && [ $i = c ] || eips -g "$CLOCK/$g.png" -x "$x" -y "$CLOCK_Y" >/dev/null 2>&1
+    x=$((x+w))
+  done
+  LAST_T=$t
+}
+
 show() {
   f="$CACHE/$VIEW.png"
   [ -f "$f" ] || return
-  eips -c; eips -f -g "$f"
+  eips -c >/dev/null; eips -f -g "$f" >/dev/null
+  LAST_T=; draw_clock
   b=$(battery)
-  [ "$b" -lt "$LOW_BATTERY" ] 2>/dev/null && eips 2 1 " PIN YEU ${b}% - HAY SAC "
+  [ "$b" -lt "$LOW_BATTERY" ] 2>/dev/null && eips 2 1 " PIN YEU ${b}% - HAY SAC " >/dev/null
+}
+
+get() {  # get <tên file trên Pages> <đích>
+  curl -fsS --max-time 40 -o "$2.tmp" "$BASE_URL/$1?t=$(date +%s)" && mv "$2.tmp" "$2"
 }
 
 fetch() {
   wifi_on || return 1
-  for v in month year; do
-    curl -fsS --max-time 40 -o "$CACHE/$v.tmp" "$BASE_URL/$v.png?t=$(date +%s)" \
-      && mv "$CACHE/$v.tmp" "$CACHE/$v.png" || log "tải $v lỗi"
-  done
-  # đồng bộ giờ cho đúng lịch ngủ
-  ntpdate -s pool.ntp.org 2>/dev/null
+  for v in month year; do get "$v.png" "$CACHE/$v.png" || log "tải $v lỗi"; done
+  # chữ số đồng hồ: chỉ tải lại khi vị trí/cỡ đổi
+  mkdir -p "$CLOCK"
+  if get clock/clock.conf "$CLOCK/new.conf" && ! cmp -s "$CLOCK/new.conf" "$CLOCK/clock.conf"; then
+    ok=1
+    for g in 0 1 2 3 4 5 6 7 8 9 colon; do get "clock/$g.png" "$CLOCK/$g.png" || ok=; done
+    [ -n "$ok" ] && mv "$CLOCK/new.conf" "$CLOCK/clock.conf" && log "đã tải chữ số đồng hồ"
+  fi
+  # đồng bộ giờ
+  ntpdate -s pool.ntp.org 2>/dev/null || ntpdate -s time.google.com 2>/dev/null
   # chế độ thử: giữ Wi-Fi thêm 20 giây để SSH vào xem
-  [ -f "$CACHE/test_sleep" ] && sleep 20
+  [ -f "$CACHE/test" ] && sleep 20
   wifi_off
 }
 
@@ -99,15 +131,16 @@ listen() {
   done
 }
 
-next_sleep() {
-  # chế độ thử: file test_sleep chứa số giây ngủ
-  [ -f "$CACHE/test_sleep" ] && { cat "$CACHE/test_sleep"; return; }
-  h=$(date +%H | sed 's/^0//')
-  if [ "${h:-0}" -ge "$DAY_START" ]; then echo "$DAY_EVERY"; else
-    # ngủ tới mốc 4 tiếng kế tiếp nhưng không quá 8h sáng
-    s=$NIGHT_EVERY; to8=$(( (DAY_START - h) * 3600 - $(date +%M | sed 's/^0//') * 60 ))
-    [ "$to8" -gt 0 ] && [ "$to8" -lt "$s" ] && s=$to8
-    echo "$s"
+# Mốc tải ảnh hiện tại: in "<khoá mốc> <số phút đã qua kể từ mốc>".
+# Ban ngày cứ DAY_EVERY_MIN phút, ban đêm cứ NIGHT_EVERY_H tiếng (0h, 4h…); tải sau mốc FETCH_DELAY_MIN phút
+# để GitHub kịp vẽ ảnh. Chế độ thử (file $CACHE/test chứa số phút): mỗi N phút.
+slot() {
+  if [ -f "$CACHE/test" ]; then n=$(cat "$CACHE/test"); echo "T$(( $(date +%s) / (60 * ${n:-2}) )) 99"; return; fi
+  h=$(date +%H | sed 's/^0//'); m=$(date +%M | sed 's/^0//'); h=${h:-0}; m=${m:-0}
+  if [ "$h" -ge "$DAY_START" ]; then
+    echo "D$(date +%d)-$h-$((m / DAY_EVERY_MIN)) $((m % DAY_EVERY_MIN))"
+  else
+    echo "N$(date +%d)-$((h / NIGHT_EVERY_H)) $(( (h % NIGHT_EVERY_H) * 60 + m ))"
   fi
 }
 
@@ -119,26 +152,36 @@ power_dev() {
 }
 POWER=$(power_dev)
 
-# Ngủ sâu tới giờ hẹn; trả 1 nếu người dùng bấm nút nguồn.
+# Phím nguồn: đọc liên tục vào /tmp/dash_pwr (chế độ nối thêm để xoá được giữa chừng).
+: > /tmp/dash_pwr
+cat "$POWER" >> /tmp/dash_pwr 2>/dev/null & PWR_PID=$!
+# chỉ tính phím nguồn thật (EV_KEY=1, KEY_POWER=116); lúc thức dậy kernel tự gửi 1 sự kiện rỗng
+pressed() { od -An -t u2 /tmp/dash_pwr 2>/dev/null | awk '$5==1 && $6==116 {f=1} END {exit !f}'; }
+
+# Ngủ sâu $1 giây; trả 1 nếu người dùng bấm nút nguồn.
 # Kernel hay bị đánh thức sớm / báo bận (EBUSY) → ngủ tiếp phần còn lại.
 deep_sleep() {
   wake=$(( $(cat $RTC/since_epoch) + $1 ))
-  rm -f /tmp/dash_pwr
-  cat "$POWER" > /tmp/dash_pwr 2>/dev/null & cp=$!
+  pressed && return 1
+  : > /tmp/dash_pwr
   n=0
-  while [ "$(cat $RTC/since_epoch)" -lt $(( wake - 20 )) ]; do
+  while [ "$(cat $RTC/since_epoch)" -lt "$wake" ]; do
     echo 0 > $RTC/wakealarm
     echo "$wake" > $RTC/wakealarm
-    if ! echo mem > /sys/power/state 2>/dev/null; then n=$((n+1)); sleep 3; fi
+    if ! echo mem > /sys/power/state 2>/dev/null; then n=$((n+1)); sleep 2; fi
     sleep 1
-    # chỉ tính phím nguồn thật (EV_KEY=1, KEY_POWER=116); lúc thức dậy kernel tự gửi 1 sự kiện rỗng
-    if od -An -t u2 /tmp/dash_pwr 2>/dev/null | awk '$5==1 && $6==116 {f=1} END {exit !f}'; then
-      kill $cp 2>/dev/null; return 1
-    fi
+    pressed && return 1
   done
-  kill $cp 2>/dev/null
-  [ $n -gt 0 ] && log "ngủ bị báo bận $n lần"
+  [ $n -gt 3 ] && log "ngủ bị báo bận $n lần"
   return 0
+}
+
+refresh() {
+  [ "$(wc -c < /mnt/us/dashboard.log)" -gt 300000 ] 2>/dev/null &&     { tail -n 500 /mnt/us/dashboard.log > /tmp/dash_log; cat /tmp/dash_log > /mnt/us/dashboard.log; }
+  fetch
+  log "làm mới, pin $(battery)%"
+  show
+  listen "$LISTEN_SECS"
 }
 
 log "bắt đầu dashboard, cảm ứng: $TOUCH"
@@ -146,10 +189,15 @@ lipc-set-prop com.lab126.powerd preventScreenSaver 1
 ui_stop
 sleep 2
 
+refresh; set -- $(slot); LAST_SLOT=$1
 while true; do
-  fetch
-  show
-  listen "$LISTEN_SECS"
-  s=$(next_sleep); log "ngủ $s giây"
-  deep_sleep "$s" || leave
+  # ngủ tới đầu phút kế tiếp rồi cập nhật đồng hồ; tới mốc thì tải ảnh mới
+  sec=$(date +%S | sed 's/^0//')
+  deep_sleep $(( 60 - ${sec:-0} )) || leave
+  set -- $(slot)
+  if [ "$1" != "$LAST_SLOT" ] && [ "$2" -ge "$FETCH_DELAY_MIN" ]; then
+    LAST_SLOT=$1; refresh
+  else
+    draw_clock
+  fi
 done

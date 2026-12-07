@@ -42,5 +42,11 @@ KUAL → Dashboard → **Mặc định: BẬT** (cài `/etc/upstart/dashboard.co
 - Kindle đi ngủ lại (bấm nút nguồn hoặc tự ngủ) → tự quay về dashboard.
 - **Mặc định: TẮT** để thôi (job upstart vẫn nằm đó nhưng không làm gì khi thiếu cờ).
 
-Thử nhanh qua SSH: `echo 60 > /mnt/us/dashboard/test_sleep` → dashboard ngủ 60 giây/lần và giữ Wi-Fi thêm 20 giây
-sau mỗi lần tải ảnh để SSH vào được. Xoá file đó để về lịch thật.
+### Lịch chạy
+- Mỗi phút Kindle tự dậy cập nhật **đồng hồ** (ghép từ `clock/0.png…` tải trên Pages), không bật Wi-Fi.
+- Tải ảnh mới: ban ngày (8h–24h) lúc :05 :20 :35 :50; ban đêm lúc 0h05 và 4h05.
+- Máy tính 24/7 có task `KindleRenderTrigger` gọi GitHub vẽ ảnh lúc :00 :15 :30 :45 (lịch của GitHub hay trễ).
+  Log: `claude_usage/trigger_render.log`.
+
+Thử nhanh qua SSH: `echo 2 > /mnt/us/dashboard/test` → cứ 2 phút tải ảnh một lần và giữ Wi-Fi thêm 20 giây
+sau mỗi lần tải để SSH vào được. Xoá file đó để về lịch thật.
