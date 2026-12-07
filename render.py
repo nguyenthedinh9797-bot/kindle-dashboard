@@ -195,6 +195,30 @@ def paste_logo(img, x, y, h):
     img.paste(lg, (int(x), int(y)))
     return w
 
+# ---------- đồng hồ ----------
+# Chữ số đặt trong ô rộng bằng nhau để Kindle tự ghép giờ hiện tại từ ảnh từng chữ số (clock/0.png …).
+CLOCK_SIZE, CLOCK_Y = 72, 30                   # cỡ chữ, mép trên dòng chữ (ở ảnh gốc)
+CLOCK_GLYPHS = "0123456789:"
+
+def clock_layout(k=1.0):
+    f = F(round(CLOCK_SIZE * k), True)
+    cw = math.ceil(max(f.getlength(ch) for ch in "0123456789"))
+    cc = math.ceil(f.getlength(":"))
+    x0, top, x1, bot = f.getbbox("0123456789:", anchor="la")
+    return {"f": f, "cw": cw, "cc": cc, "top": top, "h": bot - top + 1, "w": 4 * cw + cc}
+
+def clock_glyph(ch, cl):
+    w = cl["cc"] if ch == ":" else cl["cw"]
+    g = Image.new("L", (w, cl["h"]), WHITE)
+    ImageDraw.Draw(g).text((w / 2, -cl["top"]), ch, font=cl["f"], fill=BLACK, anchor="ma")
+    return g
+
+def paste_clock(img, s, x, y, cl):
+    for ch in s:
+        g = clock_glyph(ch, cl)
+        img.paste(g, (int(x), int(y)))
+        x += g.width
+
 # ---------- các khối ----------
 def top_band(img, d, c, data, now):
     y0 = 36
@@ -215,7 +239,8 @@ def top_band(img, d, c, data, now):
     d.line([rx - 450, y0 + 8, rx - 450, y0 + 222], fill=LIGHT, width=3)
     lx = rx - 420
     paste_logo(img, lx, y0 + 10, 66)
-    text(d, (rx, y0 - 6), now.strftime("%H:%M"), 72, True, BLACK, "ra")
+    cl = clock_layout()
+    paste_clock(img, now.strftime("%H:%M"), rx - cl["w"], y0 - 6 + cl["top"], cl)
     wt = data.get("weather") or {}
     text(d, (rx, y0 + 80), f"{THU[now.weekday()]} {now.day}/{now.month} · {wt.get('city', '')}".rstrip(" ·"), 28, False, DARK, "ra")
     if wt:
@@ -369,6 +394,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="dashboard.png")
     ap.add_argument("--view", default="month", choices=[k for k, _ in TABS_VIEW])
     ap.add_argument("--size", default="", help="cỡ màn Kindle, vd 758x1024 (Paperwhite 2)")
+    ap.add_argument("--clock-dir", default="", help="xuất ảnh từng chữ số + clock.conf để Kindle tự vẽ giờ")
     a = ap.parse_args()
     with open(a.input, encoding="utf-8") as f:
         data = json.load(f)
@@ -378,6 +404,21 @@ if __name__ == "__main__":
         k = min(tw_ / W, th_ / H)
         small = img.resize((round(W * k), round(H * k)), Image.LANCZOS)
         img = Image.new("L", (tw_, th_), WHITE)
-        img.paste(small, ((tw_ - small.width) // 2, (th_ - small.height) // 2))
+        ox, oy = (tw_ - small.width) // 2, (th_ - small.height) // 2
+        img.paste(small, (ox, oy))
+        # vẽ lại đồng hồ ở đúng cỡ màn (để trùng từng điểm ảnh với chữ số Kindle sẽ ghép)
+        big, cl = clock_layout(), clock_layout(k)
+        rx = W - M
+        bx0, by0 = (rx - big["w"]) * k + ox - 2, (CLOCK_Y + big["top"]) * k + oy - 2
+        ImageDraw.Draw(img).rectangle([bx0, by0, rx * k + ox + 2, by0 + big["h"] * k + 4], fill=WHITE)
+        cx, cy = round(rx * k) + ox - cl["w"], round((CLOCK_Y + big["top"]) * k) + oy
+        now = parse_t(data.get("now")) or datetime.now().astimezone()
+        paste_clock(img, now.strftime("%H:%M"), cx, cy, cl)
+        if a.clock_dir:
+            os.makedirs(a.clock_dir, exist_ok=True)
+            for ch in CLOCK_GLYPHS:
+                clock_glyph(ch, cl).save(os.path.join(a.clock_dir, "colon.png" if ch == ":" else f"{ch}.png"))
+            with open(os.path.join(a.clock_dir, "clock.conf"), "w", newline="\n") as f:
+                f.write(f"CLOCK_X={cx}\nCLOCK_Y={cy}\nCLOCK_CW={cl['cw']}\nCLOCK_CC={cl['cc']}\n")
     img.save(a.out, optimize=True)
     print("saved", a.out)

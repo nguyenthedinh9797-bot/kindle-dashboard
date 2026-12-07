@@ -5,3 +5,4 @@ out/
 demo/
 *.tmp
 kindle/extensions/dashboard/bin/url.conf
+fonts/

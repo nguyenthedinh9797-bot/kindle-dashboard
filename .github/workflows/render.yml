@@ -1,6 +1,7 @@
 name: Vẽ dashboard Kindle
 
 on:
+  # Lịch của GitHub hay trễ/bỏ lượt → máy tính 24/7 gọi thêm (claude_usage/trigger_render.py)
   schedule:
     # Giờ Việt Nam = UTC + 7
     - cron: "*/15 1-16 * * *"   # 8h00 – 23h45 VN: 15 phút/lần
@@ -14,7 +15,7 @@ permissions:
 
 concurrency:
   group: render
-  cancel-in-progress: true
+  cancel-in-progress: false   # chạy nối tiếp, không huỷ lần đang đăng ảnh
 
 jobs:
   render:
@@ -49,7 +50,7 @@ jobs:
         run: |
           mkdir -p "out/$PAGES_SECRET"
           # month/year.png = cỡ Kindle Paperwhite 2 (758x1024); *_hd.png = bản gốc 1236x1648 để xem trên máy tính
-          python render.py --input data.json --view month --size 758x1024 --out "out/$PAGES_SECRET/month.png"
+          python render.py --input data.json --view month --size 758x1024 --clock-dir "out/$PAGES_SECRET/clock" --out "out/$PAGES_SECRET/month.png"
           python render.py --input data.json --view year  --size 758x1024 --out "out/$PAGES_SECRET/year.png"
           python render.py --input data.json --view month --out "out/$PAGES_SECRET/month_hd.png"
           python render.py --input data.json --view year  --out "out/$PAGES_SECRET/year_hd.png"
