@@ -280,8 +280,12 @@ def week_bar(d, c, data, now, y):
     shows = set(data.get("shows", []))
     x, w, h = M, W - 2 * M, WEEK_H
     by = y + 44
-    bar(d, x, by, w, h, p, ghost=wk.get("elapsed"), ticks=7)
-    start = wk.get("start") or (now - timedelta(days=now.weekday()))
+    # 7 ô = 7 ngày lịch: lấy nửa đêm gần mốc bắt đầu tuần Claude nhất (đặt lại 20:59 T7 → ô đầu là Chúa Nhật),
+    # để ▼ "bây giờ" và phần xám luôn rơi đúng ô hôm nay thay vì lệch gần 1 ngày.
+    ws = wk.get("start") or (now - timedelta(days=now.weekday()))
+    start = (ws + timedelta(hours=12)).replace(hour=0, minute=0, second=0, microsecond=0)
+    ghost = max(0.002, min(1.0, (now - start) / timedelta(days=7)))
+    bar(d, x, by, w, h, p, ghost=ghost, ticks=7)
     cw = w / 7
     fill_x = x + max(h, w * min(p, 100) / 100)
     ny = by + h + 54                      # hàng tuần sau
