@@ -1,6 +1,6 @@
 """GitHub Actions: lấy JSON từ Apps Script + thời tiết Sài Gòn (Open-Meteo), gộp lại → data.json.
 
-Biến môi trường: APPS_SCRIPT_URL, APPS_SCRIPT_TOKEN
+Biến môi trường: APPS_SCRIPT_URL, APPS_SCRIPT_TOKEN, BIRTHDAYS (tuỳ chọn)
 """
 import json, os, sys, urllib.parse, urllib.request
 
@@ -22,6 +22,17 @@ def weather():
             "tmin": day["temperature_2m_min"][0], "tmax": day["temperature_2m_max"][0],
             "rain": day["precipitation_probability_max"][0]}
 
+def birthdays():
+    """Ngày sinh nhật người nhà lấy từ GitHub Secret BIRTHDAYS (không ghi vào repo public),
+    dạng "05/10 vợ; 12/12 con gái" (ngày/tháng rồi tên)."""
+    out = []
+    for part in os.environ.get("BIRTHDAYS", "").split(";"):
+        dm, _, name = part.strip().partition(" ")
+        if not dm: continue
+        d, m = (int(x) for x in dm.replace("-", "/").split("/"))
+        out.append({"day": d, "month": m, "name": name.strip()})
+    return out
+
 def main(out="data.json"):
     url = os.environ["APPS_SCRIPT_URL"]
     data = get(url + ("&" if "?" in url else "?") + "token=" + urllib.parse.quote(os.environ["APPS_SCRIPT_TOKEN"]))
@@ -33,6 +44,10 @@ def main(out="data.json"):
         data["weather"] = weather()
     except Exception as e:
         print("cảnh báo: thời tiết lỗi", e)
+    try:
+        data["birthdays"] = birthdays()
+    except Exception as e:
+        print("cảnh báo: BIRTHDAYS sai định dạng", e)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     print("ok", out)

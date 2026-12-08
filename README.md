@@ -54,6 +54,8 @@ Máy tính 24/7 ──(usage Claude)──▶ Apps Script ◀──(lịch + She
    - `APPS_SCRIPT_URL` = link `/exec`
    - `APPS_SCRIPT_TOKEN` = SECRET ở bước 1
    - `PAGES_SECRET` = một chuỗi ngẫu nhiên khác (vd `k7Qz2...`), là đoạn bí mật trong đường dẫn ảnh
+   - `BIRTHDAYS` (tuỳ chọn) = sinh nhật người nhà, dạng `ngày/tháng tên; …` (vd `01/01 bố; 15/08 mẹ`).
+     Kindle vẽ 🎂 vào đúng ngày và nhắc trước 14 ngày ở dòng trên thanh tuần. Để trong Secret vì repo public.
 4. **Actions → Vẽ dashboard Kindle → Run workflow** để chạy thử.
 5. Ảnh: `https://<tên-github>.github.io/<tên-repo>/<PAGES_SECRET>/month.png` (và `year.png`).
 

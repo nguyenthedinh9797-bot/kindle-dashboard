@@ -42,6 +42,7 @@ jobs:
         env:
           APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
           APPS_SCRIPT_TOKEN: ${{ secrets.APPS_SCRIPT_TOKEN }}
+          BIRTHDAYS: ${{ secrets.BIRTHDAYS }}   # "05/10 vợ; 12/12 con gái" – để trong Secret vì repo public
         run: python fetch.py data.json
 
       - name: Vẽ ảnh

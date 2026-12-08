@@ -3,7 +3,7 @@
 python render.py --input sample.json --out dashboard.png
 """
 import argparse, json, math, os
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from PIL import Image, ImageDraw, ImageFont
 
 W = int(os.environ.get("KINDLE_W", 1236))   # Paperwhite 11th gen: 1236x1648
@@ -146,6 +146,20 @@ def camera(d, cx, cy, s, fg, bg):
     r2 = r * 0.55
     d.ellipse([cx - r2, ly - r2, cx + r2, ly + r2], fill=fg)
     d.ellipse([x0 + w * 0.78, y0 + h * 0.14, x0 + w * 0.88, y0 + h * 0.28], fill=bg)       # đèn
+
+def cake(d, cx, cy, s, fg, bg):
+    """Bánh kem 1 nến nhỏ, tâm (cx,cy), rộng s – đánh dấu ngày sinh nhật."""
+    w, h = s, s * 0.5
+    x0, y0 = cx - w / 2, cy - h / 2 + s * 0.18
+    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], s * 0.08, fill=fg)                       # thân bánh
+    k = max(2, int(s * 0.06))
+    for i in range(3):                                                                    # lớp kem gợn sóng
+        a = x0 + w * i / 3
+        d.ellipse([a + 2, y0 + h * 0.28 - k, a + w / 3 - 2, y0 + h * 0.28 + k], fill=bg)
+    cw = max(3, s * 0.1)
+    d.rectangle([cx - cw / 2, y0 - s * 0.28, cx + cw / 2, y0], fill=fg)                    # nến
+    fy = y0 - s * 0.28
+    d.polygon([(cx, fy - s * 0.24), (cx - s * 0.09, fy - s * 0.06), (cx + s * 0.09, fy - s * 0.06)], fill=fg)  # lửa
 
 def sun(d, cx, cy, r, fill=BLACK):
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill)
@@ -305,15 +319,18 @@ def week_bar(d, c, data, now, y):
     for i in range(1, 7):
         tx = x + cw * i
         d.line([tx, ny + NEXT_H * .2, tx, ny + NEXT_H * .8], fill=LIGHT, width=3)
+    bdays = {(b["month"], b["day"]) for b in data.get("birthdays", [])}
+    def icons(day, cx, cy, s, on_black):
+        """📷 ngày đi show, 🎂 sinh nhật; có cả hai thì đặt cạnh nhau."""
+        fns = ([camera] if day.strftime("%Y-%m-%d") in shows else []) + ([cake] if (day.month, day.day) in bdays else [])
+        fg, bg = (WHITE, BLACK) if on_black else (BLACK, WHITE)
+        for k, fn in enumerate(fns):
+            fn(d, cx + (k - (len(fns) - 1) / 2) * s * 1.3, cy, s, fg, bg)
     for i in range(7):
         day = start + timedelta(days=i)
         cx = x + cw * i + cw / 2
-        if day.strftime("%Y-%m-%d") in shows:
-            on_black = cx < fill_x - 10
-            camera(d, cx, by + h / 2, 42, WHITE if on_black else BLACK, BLACK if on_black else WHITE)
-        nday = day + timedelta(days=7)
-        if nday.strftime("%Y-%m-%d") in shows:
-            camera(d, cx, ny + NEXT_H / 2, 32, BLACK, WHITE)
+        icons(day, cx, by + h / 2, 42, cx < fill_x - 10)
+        icons(day + timedelta(days=7), cx, ny + NEXT_H / 2, 32, False)
         lab = THU[day.weekday()]
         if day.date() == now.date():
             lw = tw(d, lab, F(27, True))
@@ -330,6 +347,40 @@ def week_bar(d, c, data, now, y):
             d.text((W / 2, yv + k * 48), ln, font=f, fill=BLACK, anchor="ma")
         text(d, (W / 2, yv + len(lines) * 48 + 8), (v[2] + " · " if len(v) > 2 else "") + v[1], 26, False, MID, "ma")
     return yv + 2 * 48 + 40
+
+BDAY_AHEAD = 14   # nhắc sinh nhật trước bao nhiêu ngày
+
+def next_birthday(data, now):
+    """(số ngày nữa, tên) của sinh nhật gần nhất trong BDAY_AHEAD ngày tới, hoặc None."""
+    best = None
+    for b in data.get("birthdays", []):
+        for yr in (now.year, now.year + 1):
+            try: n = (date(yr, b["month"], b["day"]) - now.date()).days
+            except ValueError: continue          # 29/2 năm không nhuận
+            if n >= 0:
+                if n <= BDAY_AHEAD and (best is None or n < best[0]): best = (n, b["name"])
+                break
+    return best
+
+def birthday_note(d, data, now, cy):
+    """1 dòng nhắc giữa khối trên cùng và thanh tuần: sắp tới sinh nhật ai, còn mấy ngày, nên làm gì."""
+    nb = next_birthday(data, now)
+    if not nb: return
+    n, name = nb
+    if n == 0:   head, tail = f"Hôm nay sinh nhật {name}", ""
+    elif n == 1: head, tail = f"Mai sinh nhật {name}", " · gói quà, viết thiệp"
+    elif n <= 7: head, tail = f"Sinh nhật {name}", f" · còn {n} ngày · đặt bánh, chuẩn bị quà"
+    else:        head, tail = f"Sinh nhật {name}", f" · còn {n} ngày · chọn quà"
+    fb, fr, s = F(32, True), F(30), 40
+    tot = s + 16 + tw(d, head, fb) + tw(d, tail, fr)
+    x = (W - tot) / 2
+    if n == 0:   # đúng ngày: nền đen chữ trắng cho nổi
+        d.rounded_rectangle([x - 28, cy - 34, x + tot + 28, cy + 34], 34, fill=BLACK)
+    fg, bg = (WHITE, BLACK) if n == 0 else (BLACK, WHITE)
+    cake(d, x + s / 2, cy - 4, s, fg, bg)
+    x += s + 16
+    d.text((x, cy), head, font=fb, fill=fg, anchor="lm")
+    d.text((x + tw(d, head, fb), cy), tail, font=fr, fill=WHITE if n == 0 else DARK, anchor="lm")
 
 def claude_row(d, c, y):
     items = [("Tuần", c["week"], True), ("Phiên 5 giờ", c["h5"], False), ("Fable", c["fable"], True)]
@@ -394,6 +445,7 @@ def render(data, view="month"):
     y_bot = H - 140
     gap = (y_bot - y_top - h_week - h_claude - h_br) / 4
     y = y_top + gap
+    birthday_note(d, data, now, y_top + (gap - 30) / 2)
     week_bar(d, c, data, now, y - 30)
     y += h_week + gap
     rule(d, y - gap / 2, 2, LIGHT)
