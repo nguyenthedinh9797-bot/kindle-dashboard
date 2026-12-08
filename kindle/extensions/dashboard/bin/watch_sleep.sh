@@ -8,7 +8,8 @@ PIDF=/tmp/dashboard_watch.pid
 
 if [ "$1" = "--spawn" ]; then
   [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null && exit 0
-  nohup sh "$0" >> /mnt/us/dashboard.log 2>&1 &
+  S=; command -v setsid >/dev/null 2>&1 && S=setsid
+  nohup $S sh "$0" >> /mnt/us/dashboard.log 2>&1 &
   echo $! > "$PIDF"
   exit 0
 fi

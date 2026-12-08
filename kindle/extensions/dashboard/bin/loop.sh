@@ -167,6 +167,9 @@ deep_sleep() {
   : > /tmp/dash_pwr
   n=0
   while [ "$(cat $RTC/since_epoch)" -lt "$wake" ]; do
+    # còn quá ít giây thì chờ thường: đặt báo thức sát giờ, máy ngủ xong thì giờ báo đã qua → ngủ mãi tới khi bấm nút
+    left=$(( wake - $(cat $RTC/since_epoch) ))
+    if [ "$left" -le 4 ]; then sleep "$left"; break; fi
     echo 0 > $RTC/wakealarm
     echo "$wake" > $RTC/wakealarm
     if ! echo mem > /sys/power/state 2>/dev/null; then n=$((n+1)); sleep 2; fi
@@ -174,6 +177,8 @@ deep_sleep() {
     pressed && return 1
   done
   [ $n -gt 3 ] && log "ngủ bị báo bận $n lần"
+  over=$(( $(cat $RTC/since_epoch) - wake ))
+  [ "$over" -gt 90 ] && log "ngủ quá giờ hẹn $over giây"
   return 0
 }
 
@@ -187,8 +192,12 @@ refresh() {
 
 log "bắt đầu dashboard, cảm ứng: $TOUCH"
 lipc-set-prop com.lab126.powerd preventScreenSaver 1
+# Bật từ KUAL thì dashboard nằm chung nhóm tiến trình với giao diện Kindle: tắt giao diện sẽ gửi TERM
+# cho cả nhóm → bỏ qua TERM lúc này, kẻo vừa bật đã thoát.
+trap '' TERM
 ui_stop
 sleep 2
+trap leave INT TERM
 
 # Số giây tới lần dậy kế tiếp: ban ngày đầu phút kế tiếp; ban đêm cứ NIGHT_CLOCK_MIN phút,
 # lệch FETCH_DELAY_MIN để trùng mốc tải ảnh (0h05, 0h35, 1h05…), và dậy đúng DAY_START giờ để về nhịp ban ngày.
