@@ -220,8 +220,15 @@ def paste_clock(img, s, x, y, cl):
         x += g.width
 
 # ---------- các khối ----------
+BRAND_LINE = "THEDINH - SEESONWEDDING"
+
 def top_band(img, d, c, data, now):
     y0 = 36
+    # trên cùng bên trái: tên thương hiệu, chữ in giãn nhẹ
+    x = M
+    for ch in BRAND_LINE:
+        text(d, (x, y0 + 4), ch, 30, True, BLACK)
+        x += tw(d, ch, F(30, True)) + 3
     # trái: tuần này
     wk = c["week"]; p = wk["pct"]
     big = "–" if p is None else f"{p:.0f}%"
