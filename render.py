@@ -232,13 +232,18 @@ def top_band(img, d, c, data, now):
     # trái: tuần này
     wk = c["week"]; p = wk["pct"]
     big = "–" if p is None else f"{p:.0f}%"
-    text(d, (M - 8, y0 + 222), big, 210, True, BLACK, "ls")
-    bx = M + tw(d, big, F(210, True)) + 18
-    room = (W - M - 450 - 20) - bx          # chừa chỗ cho khối thời tiết
     l1 = f"đặt lại {reset_str(wk['reset'])}" if wk["reset"] else ""
     l2 = left_str(wk.get("left"))
+    def need(fs): return max(tw(d, l1, F(fs, True)), tw(d, l2, F(fs)))
+    def room_for(bs): return (W - M - 450 - 20) - (M + tw(d, big, F(bs, True)) + 18)   # chừa chỗ cho khối thời tiết
+    # số % thu nhỏ dần (không dưới 150) tới khi 2 dòng bên cạnh vừa ở cỡ chữ 24 mà không đè vạch kẻ
+    bs = 210
+    while bs > 150 and room_for(bs) < need(24): bs -= 6
+    text(d, (M - 8, y0 + 222), big, bs, True, BLACK, "ls")
+    bx = M + tw(d, big, F(bs, True)) + 18
+    room = room_for(bs)
     fs = 30
-    while fs > 20 and max(tw(d, l1, F(fs, True)), tw(d, l2, F(fs))) > room: fs -= 1
+    while fs > 18 and need(fs) > room: fs -= 1
     text(d, (bx, y0 + 120), l1, fs, True, BLACK)
     text(d, (bx, y0 + 120 + fs + 12), l2, fs, False, DARK)
     # phải: logo · giờ · thời tiết
