@@ -1,5 +1,6 @@
 #!/bin/sh
-# Vòng lặp dashboard: mỗi phút thức dậy (RTC) cập nhật đồng hồ; tới mốc thì bật Wi-Fi → tải ảnh → hiển thị
+# Vòng lặp dashboard: ban ngày mỗi phút, ban đêm mỗi 30 phút thức dậy (RTC) cập nhật đồng hồ;
+# tới mốc thì bật Wi-Fi → tải ảnh → hiển thị
 # → tắt Wi-Fi → chờ chạm đổi Tháng/Năm; còn lại ngủ sâu.
 # Bấm nút nguồn khi đang ngủ = thoát về Kindle bình thường.
 # Viết cho Kindle Paperwhite 2 (FW 5.12.2.2, màn 758x1024) – ảnh trên Pages đã đúng cỡ này.
@@ -189,11 +190,24 @@ lipc-set-prop com.lab126.powerd preventScreenSaver 1
 ui_stop
 sleep 2
 
+# Số giây tới lần dậy kế tiếp: ban ngày đầu phút kế tiếp; ban đêm cứ NIGHT_CLOCK_MIN phút,
+# lệch FETCH_DELAY_MIN để trùng mốc tải ảnh (0h05, 0h35, 1h05…), và dậy đúng DAY_START giờ để về nhịp ban ngày.
+NIGHT_CLOCK_MIN=${NIGHT_CLOCK_MIN:-30}
+next_wait() {
+  h=$(date +%H | sed 's/^0//'); m=$(date +%M | sed 's/^0//'); s=$(date +%S | sed 's/^0//')
+  h=${h:-0}; m=${m:-0}; s=${s:-0}
+  if [ "$h" -ge "$DAY_START" ] || [ -f "$CACHE/test" ]; then echo $(( 60 - s )); return; fi
+  k=$(( (m + 60 - FETCH_DELAY_MIN) % NIGHT_CLOCK_MIN ))
+  w=$(( (NIGHT_CLOCK_MIN - k) * 60 - s ))
+  d=$(( ((DAY_START - h) * 60 - m) * 60 - s ))
+  [ "$d" -lt "$w" ] && w=$d
+  echo "$w"
+}
+
 refresh; set -- $(slot); LAST_SLOT=$1
 while true; do
-  # ngủ tới đầu phút kế tiếp rồi cập nhật đồng hồ; tới mốc thì tải ảnh mới
-  sec=$(date +%S | sed 's/^0//')
-  deep_sleep $(( 60 - ${sec:-0} )) || leave
+  # ngủ tới lần dậy kế tiếp rồi cập nhật đồng hồ; tới mốc thì tải ảnh mới
+  deep_sleep "$(next_wait)" || leave
   set -- $(slot)
   if [ "$1" != "$LAST_SLOT" ] && [ "$2" -ge "$FETCH_DELAY_MIN" ]; then
     LAST_SLOT=$1; refresh

@@ -43,7 +43,8 @@ KUAL → Dashboard → **Mặc định: BẬT** (cài `/etc/upstart/dashboard.co
 - **Mặc định: TẮT** để thôi (job upstart vẫn nằm đó nhưng không làm gì khi thiếu cờ).
 
 ### Lịch chạy
-- Mỗi phút Kindle tự dậy cập nhật **đồng hồ** (ghép từ `clock/0.png…` tải trên Pages), không bật Wi-Fi.
+- Kindle tự dậy cập nhật **đồng hồ** (ghép từ `clock/0.png…` tải trên Pages), không bật Wi-Fi:
+  ban ngày mỗi phút; ban đêm (0h–8h) mỗi 30 phút — 0h05, 0h35… — cho đỡ hao pin (`NIGHT_CLOCK_MIN` trong `config.sh`).
 - Tải ảnh mới: ban ngày (8h–24h) lúc :05 :20 :35 :50; ban đêm lúc 0h05 và 4h05.
 - Máy tính 24/7 có task `KindleRenderTrigger` gọi GitHub vẽ ảnh lúc :00 :15 :30 :45 (lịch của GitHub hay trễ).
   Log: `claude_usage/trigger_render.log`.
