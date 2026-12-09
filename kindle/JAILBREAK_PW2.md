@@ -38,8 +38,10 @@ rồi KUAL → **Dashboard → Bật dashboard**. Chép lại sách từ bản s
 ### Dashboard mặc định
 KUAL → Dashboard → **Mặc định: BẬT** (cài `/etc/upstart/dashboard.conf`, tạo cờ `/mnt/us/dashboard/autostart`):
 - Mở máy / khởi động lại → ~40 giây sau dashboard tự chạy.
-- Đang xem dashboard, bấm nút nguồn → về Kindle đọc sách.
-- Kindle đi ngủ lại (bấm nút nguồn hoặc tự ngủ) → tự quay về dashboard.
+- Đang xem dashboard, bấm nút nguồn **1 lần** → tải ảnh mới ngay, vẫn ở dashboard.
+- Bấm nhanh **2 lần** (trong 2 giây) → về Kindle đọc sách.
+- Đang đọc sách mà Kindle đi ngủ (bấm nút nguồn hoặc tự ngủ), hoặc để yên không chạm
+  `IDLE_RETURN_MIN` phút (mặc định 5, trong `config.sh`) → tự quay về dashboard.
 - **Mặc định: TẮT** để thôi (job upstart vẫn nằm đó nhưng không làm gì khi thiếu cờ).
 
 ### Lịch chạy

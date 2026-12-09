@@ -2,7 +2,7 @@
 # Vòng lặp dashboard: ban ngày mỗi phút, ban đêm mỗi 30 phút thức dậy (RTC) cập nhật đồng hồ;
 # tới mốc thì bật Wi-Fi → tải ảnh → hiển thị
 # → tắt Wi-Fi → chờ chạm đổi Tháng/Năm; còn lại ngủ sâu.
-# Bấm nút nguồn khi đang ngủ = thoát về Kindle bình thường.
+# Nút nguồn: bấm 1 lần = làm mới ngay; bấm nhanh 2 lần = thoát về Kindle đọc sách.
 # Viết cho Kindle Paperwhite 2 (FW 5.12.2.2, màn 758x1024) – ảnh trên Pages đã đúng cỡ này.
 # Đã chạy thử trên PW2: ngủ/dậy bằng rtc1, đổi Tháng/Năm bằng chạm, tự chạy khi mở máy. Log: KUAL → Dashboard → Xem log.
 
@@ -153,11 +153,39 @@ power_dev() {
 }
 POWER=$(power_dev)
 
+# Lần chạy trước bị giết ngang (kill -9) thì tiến trình đọc phím nguồn còn sót lại và ghi trùng
+# từng lần bấm → dọn hết trước khi mở cái mới.
+for p in /proc/[0-9]*; do
+  case "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)" in "cat $POWER ") kill "${p#/proc/}" 2>/dev/null;; esac
+done
 # Phím nguồn: đọc liên tục vào /tmp/dash_pwr (chế độ nối thêm để xoá được giữa chừng).
 : > /tmp/dash_pwr
 cat "$POWER" >> /tmp/dash_pwr 2>/dev/null & PWR_PID=$!
 # chỉ tính phím nguồn thật (EV_KEY=1, KEY_POWER=116); lúc thức dậy kernel tự gửi 1 sự kiện rỗng
 pressed() { od -An -t u2 /tmp/dash_pwr 2>/dev/null | awk '$5==1 && $6==116 {f=1} END {exit !f}'; }
+# Bấm nhanh 2 lần = có 2 lần nhấn xuống (value=1) cách nhau ≤ 2 giây, theo giờ kernel ghi trong sự kiện
+# (bỏ bản ghi trùng giờ; 2 lần bấm cách xa nhau, ví dụ lúc đang tải ảnh, không tính là bấm đôi).
+double_press() {
+  od -An -t u2 /tmp/dash_pwr 2>/dev/null |
+    awk '$5==1 && $6==116 && $7==1 {printf "%d.%06d\n", $1 + $2 * 65536, $3 + $4 * 65536}' | sort -n | uniq |
+    awk 'NR > 1 && $1 - p <= 2 {f=1} {p = $1} END {exit !f}'
+}
+
+# Nút nguồn: bấm 1 lần = làm mới ngay (vẫn ở dashboard); bấm nhanh 2 lần (trong 2 giây) = về Kindle đọc sách.
+on_power() {
+  t=0
+  while [ $t -lt 2 ]; do
+    double_press && leave
+    sleep 1; t=$((t+1))
+  done
+  double_press && leave
+  # bấm 1 lần thì powerd tưởng đi ngủ (màn hình chờ) → kéo về, kẻo nó tự cho máy ngủ giữa chừng
+  [ "$(lipc-get-prop com.lab126.powerd state 2>/dev/null)" = screenSaver ] && powerd_test -p >/dev/null 2>&1
+  sleep 1; : > /tmp/dash_pwr
+  log "bấm nút nguồn → làm mới"
+  set -- $(slot); LAST_SLOT=$1
+  refresh
+}
 
 # Ngủ sâu $1 giây; trả 1 nếu người dùng bấm nút nguồn.
 # Kernel hay bị đánh thức sớm / báo bận (EBUSY) → ngủ tiếp phần còn lại.
@@ -191,6 +219,16 @@ refresh() {
 }
 
 log "bắt đầu dashboard, cảm ứng: $TOUCH"
+# Bật tay (KUAL) trong lúc trình chờ quay lại (watch_sleep.sh) còn chạy → tắt nó cùng các tiến trình con,
+# kẻo nó thấy "Kindle đi ngủ / để yên" rồi bật lại dashboard giữa chừng.
+w=$(cat /tmp/dashboard_watch.pid 2>/dev/null); rm -f /tmp/dashboard_watch.pid
+if [ -n "$w" ]; then
+  for p in /proc/[0-9]*; do
+    # trường thứ 3 sau "(tên)" trong stat là nhóm tiến trình
+    [ "$(sed 's/.*) //' "$p/stat" 2>/dev/null | cut -d' ' -f3)" = "$w" ] && kill "${p#/proc/}" 2>/dev/null
+  done
+  kill "$w" 2>/dev/null
+fi
 lipc-set-prop com.lab126.powerd preventScreenSaver 1
 # Bật từ KUAL thì dashboard nằm chung nhóm tiến trình với giao diện Kindle: tắt giao diện sẽ gửi TERM
 # cho cả nhóm → bỏ qua TERM lúc này, kẻo vừa bật đã thoát.
@@ -216,7 +254,7 @@ next_wait() {
 refresh; set -- $(slot); LAST_SLOT=$1
 while true; do
   # ngủ tới lần dậy kế tiếp rồi cập nhật đồng hồ; tới mốc thì tải ảnh mới
-  deep_sleep "$(next_wait)" || leave
+  deep_sleep "$(next_wait)" || { on_power; continue; }
   set -- $(slot)
   if [ "$1" != "$LAST_SLOT" ] && [ "$2" -ge "$FETCH_DELAY_MIN" ]; then
     LAST_SLOT=$1; refresh

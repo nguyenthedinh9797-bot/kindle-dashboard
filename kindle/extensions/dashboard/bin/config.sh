@@ -13,3 +13,4 @@ NIGHT_CLOCK_MIN=30   # ban đêm đồng hồ chỉ nhảy mỗi 30 phút (0h05,
 FETCH_DELAY_MIN=5    # tải sau mốc 5 phút (máy tính gọi GitHub vẽ đúng mốc, mất ~1–2 phút)
 LISTEN_SECS=30       # sau mỗi lần làm mới, chờ chạm màn hình bao lâu để đổi Tháng/Năm
 LOW_BATTERY=15       # % pin thì hiện cảnh báo
+IDLE_RETURN_MIN=5    # đang đọc sách mà để yên bấy nhiêu phút (không chạm) thì tự quay lại dashboard
